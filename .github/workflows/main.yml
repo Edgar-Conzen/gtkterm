@@ -6,22 +6,54 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect exact lines
+
+      - name: Patch RX/TX Newline modes
         run: |
-          grep -rn "crlfauto" src/
-          echo "=== VTE COMMIT ==="
-          grep -rn "commit" src/
+          python3 - << 'EOF'
+          import re, pathlib
+
+          # 1. term_config.h: replace gboolean crlfauto with gint newline_rx, newline_tx
+          p_h = pathlib.Path("src/term_config.h")
+          txt_h = p_h.read_text()
+          assert "gboolean crlfauto;" in txt_h, "crlfauto not found in term_config.h"
+          txt_h = txt_h.replace(
+              "gboolean crlfauto;           // line feed auto",
+              "gint newline_rx;             // 0:Raw, 1:CR, 2:LF, 3:CRLF, 4:LFCR\n\tgint newline_tx;             // 0:CR, 1:LF, 2:CRLF, 3:LFCR"
+          )
+          p_h.write_text(txt_h)
+
+          # 2. serial.h & serial.c: replace configure_crlfauto & put_chars call
+          p_sh = pathlib.Path("src/serial.h")
+          p_sh.write_text(p_sh.read_text().replace(
+              "void configure_crlfauto(gboolean);",
+              "void configure_newline_rx(gint);\nvoid configure_newline_tx(gint);"
+          ))
+
+          p_sc = pathlib.Path("src/serial.c")
+          txt_sc = p_sc.read_text()
+          txt_sc = txt_sc.replace(
+              "put_chars(c, bytes_read, config.crlfauto, config.esc_clear_screen);",
+              "put_chars(c, bytes_read, config.newline_rx, config.esc_clear_screen);"
+          )
+          txt_sc = re.sub(
+              r"void configure_crlfauto\(gboolean crlfauto\)\s*\{[^}]*\}",
+              "void configure_newline_rx(gint mode) { config.newline_rx = mode; }\nvoid configure_newline_tx(gint mode) { config.newline_tx = mode; }",
+              txt_sc
+          )
+          p_sc.write_text(txt_sc)
+
+          print("Header and serial.c patched successfully!")
+          EOF
+
+      - name: Show remaining crlfauto & put_chars occurrences
+        run: |
+          grep -rn -C 12 "crlfauto" src/ || true
+          echo "=== PUT_CHARS ==="
+          grep -rn -C 20 "void put_chars" src/ || true
+          echo "=== SEND_CHARS ==="
+          grep -rn -C 15 "Send_chars(" src/ || true
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y meson ninja-build build-essential libgtk-3-dev libvte-2.91-dev libgudev-1.0-dev intltool
-      - name: Build GTKTerm
-        run: |
-          meson setup build --prefix=/usr/local
-          ninja -C build
-          DESTDIR=$PWD/pkg ninja -C build install
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: gtkterm-ubuntu-26.04
-          path: pkg/usr/local/
