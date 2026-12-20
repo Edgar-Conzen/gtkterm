@@ -1,6 +1,9 @@
 name: Build GTKTerm for Ubuntu 26.04
 on: [workflow_dispatch]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-26.04
@@ -8,7 +11,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Patch RX and TX Newline Menus
-        run: python3 patch_newline.py
+        run: |
+          if grep -q "crlfauto" src/term_config.h; then
+            python3 patch_newline.py
+            git config user.name "Edgar-Conzen"
+            git config user.email "Edgar-Conzen@https://github.com"
+            git add src/
+            git commit -m "Add separate RX and TX newline configuration menus"
+            git push
+          fi
 
       - name: Install build dependencies
         run: |
