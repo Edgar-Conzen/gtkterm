@@ -22,7 +22,7 @@ t = p.read_text()
 t = rep(t, "static int cr_received = 0;", "static int cr_received = 0;\nstatic int lf_received = 0;", "buf_var")
 t = rep(t, "\tcr_received = 0;", "\tcr_received = 0;\n\tlf_received = 0;", "buf_clr")
 s = t.index("void put_chars(")
-e = t.index("\tif(buffer == NULL)")
+e = t.index("\tif(buffer == NULL)", s)
 new_put = '''void put_chars(const char *chars, unsigned int size, gint rx_mode, gboolean esc_clear_screen)
 {
 \tchar out_buffer[(BUFFER_RECEPTION*2) + TIMESTAMP_SIZE];
