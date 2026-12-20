@@ -128,9 +128,12 @@ void Set_newline_tx(gint mode)
 '''
 t = t[:s] + new_set + t[e:]
 
-t = rep(t, "void CR_LF_auto_toggled_callback(GtkAction *action, gpointer data)\n{\n\tcrlfauto_on = gtk_toggle_action_get_active(GTK_TOGGLE_ACTION(action));\n\tconfigure_crlfauto(crlfauto_on);\n}",
+s = t.index("void CR_LF_auto_toggled_callback(")
+e = t.index("void Set_esc_clear_screen(")
+t = t[:s] + (
     "void newline_rx_radio_callback(GtkAction *a, gpointer d) { newline_rx_mode = gtk_radio_action_get_current_value(GTK_RADIO_ACTION(a)); configure_newline_rx(newline_rx_mode); }\n"
-    "void newline_tx_radio_callback(GtkAction *a, gpointer d) { newline_tx_mode = gtk_radio_action_get_current_value(GTK_RADIO_ACTION(a)); configure_newline_tx(newline_tx_mode); }", "if_cb")
+    "void newline_tx_radio_callback(GtkAction *a, gpointer d) { newline_tx_mode = gtk_radio_action_get_current_value(GTK_RADIO_ACTION(a)); configure_newline_tx(newline_tx_mode); }\n\n"
+) + t[e:]
 t = rep(t, "gtk_action_group_add_radio_actions(action_group, menu_view_radio_entries,",
     "gtk_action_group_add_radio_actions(action_group, menu_newline_rx_radio_entries, 5, 3, G_CALLBACK(newline_rx_radio_callback), Fenetre);\n\t"
     "gtk_action_group_add_radio_actions(action_group, menu_newline_tx_radio_entries, 4, 2, G_CALLBACK(newline_tx_radio_callback), Fenetre);\n\t"
