@@ -72,6 +72,8 @@ gint *rts_time_before_tx;
 gint *rts_time_after_tx;
 gint *echo;
 gint *crlfauto;
+gint *newline_rx;
+gint *newline_tx;
 gint *autoreconnect_enabled;
 gint *esc_clear_screen;
 gint *timestamp;
@@ -107,6 +109,8 @@ cfgStruct cfg[] =
 	{"rs485_rts_time_after_tx", CFG_INT, &rts_time_after_tx},
 	{"echo", CFG_BOOL, &echo},
 	{"crlfauto", CFG_BOOL, &crlfauto},
+	{"newline_rx", CFG_INT, &newline_rx},
+	{"newline_tx", CFG_INT, &newline_tx},
 	{"autoreconnect_enabled", CFG_BOOL, &autoreconnect_enabled},
 	{"esc_clear_screen", CFG_BOOL, &esc_clear_screen},
 	{"timestamp", CFG_BOOL, &timestamp},
@@ -173,7 +177,8 @@ void config_file_init(void)
 
 void ConfigFlags(void)
 {
-	Set_crlfauto(config.crlfauto);
+	Set_newline_rx(config.newline_rx);
+	Set_newline_tx(config.newline_tx);
 	Set_autoreconnect_enabled(config.autoreconnect_enabled);
 	Set_esc_clear_screen(config.esc_clear_screen);
 	Set_timestamp(config.timestamp);
@@ -1184,10 +1189,9 @@ gint Load_configuration_from_file(gchar *config_name)
 				else
 					config.echo = FALSE;
 
-				if(crlfauto[i] != -1)
-					config.crlfauto = (gboolean)crlfauto[i];
-				else
-					config.crlfauto = FALSE;
+				if(crlfauto[i] != -1) config.newline_rx = crlfauto[i] ? 3 : 0;
+				if(newline_rx && newline_rx[i] >= 0 && newline_rx[i] <= 4) config.newline_rx = newline_rx[i];
+				if(newline_tx && newline_tx[i] >= 0 && newline_tx[i] <= 3) config.newline_tx = newline_tx[i];
 
 				if(autoreconnect_enabled[i] != -1)
 					config.autoreconnect_enabled = (gboolean)autoreconnect_enabled[i];
@@ -1398,7 +1402,8 @@ void Hard_default_configuration(void)
 	config.rs485_rts_time_after_transmit = DEFAULT_DELAY_RS485;
 	config.car = DEFAULT_CHAR;
 	config.echo = DEFAULT_ECHO;
-	config.crlfauto = FALSE;
+	config.newline_rx = 3;
+	config.newline_tx = 2;
 	config.autoreconnect_enabled = FALSE;
 	config.esc_clear_screen = FALSE;
 	config.timestamp = FALSE;
@@ -1499,12 +1504,11 @@ void Copy_configuration(int pos)
 	cfgStoreValue(cfg, "echo", string, CFG_INI, pos);
 	g_free(string);
 
-	if(config.crlfauto == FALSE)
-		string = g_strdup_printf("False");
-	else
-		string = g_strdup_printf("True");
-
-	cfgStoreValue(cfg, "crlfauto", string, CFG_INI, pos);
+	string = g_strdup_printf("%d", config.newline_rx);
+	cfgStoreValue(cfg, "newline_rx", string, CFG_INI, pos);
+	g_free(string);
+	string = g_strdup_printf("%d", config.newline_tx);
+	cfgStoreValue(cfg, "newline_tx", string, CFG_INI, pos);
 	g_free(string);
 
 	if(config.autoreconnect_enabled == FALSE)

@@ -36,6 +36,7 @@ static char *buffer = NULL;
 static char *current_buffer;
 static unsigned int pointer;
 static int cr_received = 0;
+static int lf_received = 0;
 char overlapped;
 
 extern guint virt_col_pos;
@@ -86,87 +87,38 @@ unsigned int insert_timestamp(char *buffer)
   return size;
 }
 
-void put_chars(const char *chars, unsigned int size, gboolean crlf_auto, gboolean esc_clear_screen)
+void put_chars(const char *chars, unsigned int size, gint rx_mode, gboolean esc_clear_screen)
 {
-	// buffer must still be valid after cr conversion or adding timestamp
-	// only pointer is copied below
 	char out_buffer[(BUFFER_RECEPTION*2) + TIMESTAMP_SIZE];
 	const char *characters;
-
-	/* If the auto CR LF mode on, read the buffer to add \r before \n */
-	if(crlf_auto || timestamp_on || esc_clear_screen)
+	if(rx_mode != 0 || timestamp_on || esc_clear_screen)
 	{
 		int i, out_size = 0;
-
 		for (i=0; i<size; i++)
 		{
-			if(esc_clear_screen && chars[i] == '\x1b')
-			{
-				clear_buffer();
-				continue;
-			}
-			if(crlf_auto)
-			{
-				if (chars[i] == '\r')
-				{
-					/* If the previous character was a CR too, insert a newline */
-					if (cr_received)
-					{
-						out_buffer[out_size] = '\n';
-						out_size++;
-						need_to_write_timestamp = 1;
-					}
-					cr_received = 1;
-				}
-				else
-				{
-					if (chars[i] == '\n')
-					{
-						/* If we get a newline without a CR first, insert a CR */
-						if (!cr_received)
-						{
-							out_buffer[out_size] = '\r';
-							out_size++;
-						}
-					}
-					else
-					{
-						/* If we receive a normal char, and the previous one was a
-						   CR insert a newline */
-						if (cr_received)
-						{
-							out_buffer[out_size] = '\n';
-							out_size++;
-							need_to_write_timestamp = 1;
-						}
-					}
-					cr_received = 0;
-				}
-			} //if crlf_auto
-
-			if(need_to_write_timestamp)
-			{
-				out_size += insert_timestamp(&out_buffer[out_size]);
-				need_to_write_timestamp = 0;
-			}
-
-			if(chars[i] == '\n' )
-			{
-				need_to_write_timestamp = 1; //remember until we have a new character to print
-			}
-
-			//copy each character to new buffer
-			out_buffer[out_size] = chars[i];
-			out_size++; // increment for each stored character
-
-		} // for
-
-		// set "incoming" data pointer to new buffer containing all normal and
-		// converted newline characters
+			gchar ch = chars[i];
+			if(esc_clear_screen && ch == '\x1b') { clear_buffer(); cr_received = lf_received = 0; continue; }
+			if(need_to_write_timestamp && ch != '\r' && ch != '\n') { out_size += insert_timestamp(&out_buffer[out_size]); need_to_write_timestamp = 0; }
+			if(rx_mode == 0) { if(ch == '\n') need_to_write_timestamp = 1; out_buffer[out_size++] = ch; }
+			else if(ch == '\r') {
+				if(lf_received && rx_mode != 4) { lf_received = 0; continue; }
+				cr_received = 1; lf_received = 0; need_to_write_timestamp = 1;
+				if(rx_mode == 1) out_buffer[out_size++] = '\r';
+				else if(rx_mode == 2) out_buffer[out_size++] = '\n';
+				else if(rx_mode == 3) { out_buffer[out_size++] = '\r'; out_buffer[out_size++] = '\n'; }
+				else if(rx_mode == 4) { out_buffer[out_size++] = '\n'; out_buffer[out_size++] = '\r'; }
+			} else if(ch == '\n') {
+				if(cr_received) { cr_received = 0; continue; }
+				lf_received = 1; cr_received = 0; need_to_write_timestamp = 1;
+				if(rx_mode == 1) out_buffer[out_size++] = '\r';
+				else if(rx_mode == 2) out_buffer[out_size++] = '\n';
+				else if(rx_mode == 3) { out_buffer[out_size++] = '\r'; out_buffer[out_size++] = '\n'; }
+				else if(rx_mode == 4) { out_buffer[out_size++] = '\n'; out_buffer[out_size++] = '\r'; }
+			} else { cr_received = lf_received = 0; out_buffer[out_size++] = ch; }
+		}
 		chars = out_buffer;
 		size = out_size;
-	} // if(crlf_auto || timestamp_on || esc_clear_screen)
-
+	}
 	if(buffer == NULL)
 	{
 		i18n_printf(_("ERROR: Buffer is not initialized!\n"));

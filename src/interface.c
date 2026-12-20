@@ -84,7 +84,8 @@
 guint id;
 gboolean echo_on;
 gboolean autoreconnect_on;
-gboolean crlfauto_on;
+gint newline_rx_mode = 3;
+gint newline_tx_mode = 2;
 gboolean esc_clear_screen_on;
 gboolean timestamp_on = 0;
 GtkWidget *StatusBar;
@@ -126,7 +127,8 @@ gboolean Envoie_car(GtkWidget *, GdkEventKey *, gpointer);
 gboolean control_signals_read(void);
 void echo_toggled_callback(GtkAction *action, gpointer data);
 void Autoreconnect_toggled_callback(GtkAction *action, gpointer data);
-void CR_LF_auto_toggled_callback(GtkAction *action, gpointer data);
+void newline_rx_radio_callback(GtkAction *action, gpointer data);
+void newline_tx_radio_callback(GtkAction *action, gpointer data);
 void esc_clear_screen_toggled_callback(GtkAction *action, gpointer data);
 void timestamp_toggled_callback(GtkAction *action, gpointer data);
 void view_radio_callback(GtkAction *action, gpointer data);
@@ -156,6 +158,8 @@ const GtkActionEntry menu_entries[] =
 	{"Edit", NULL, N_("_Edit")},
 	{"Log", NULL, N_("_Log")},
 	{"Configuration", NULL, N_("_Configuration")},
+	{"NewlineRXMenu", NULL, N_("Newline _RX")},
+	{"NewlineTXMenu", NULL, N_("Newline _TX")},
 	{"Signals", NULL, N_("Control _signals")},
 	{"View", NULL, N_("_View")},
 	{"ViewHexadecimalChars", NULL, N_("Hexadecimal _chars")},
@@ -205,7 +209,6 @@ const GtkToggleActionEntry menu_toggle_entries[] =
 	/* Configuration Menu */
 	{"LocalEcho", NULL, N_("Local _echo"), NULL, NULL, G_CALLBACK(echo_toggled_callback), FALSE},
 	{"Autoreconnect", NULL, N_("Autoreconnect"), NULL, NULL, G_CALLBACK(Autoreconnect_toggled_callback), FALSE},
-	{"CRLFauto", NULL, N_("_CR LF auto"), NULL, NULL, G_CALLBACK(CR_LF_auto_toggled_callback), FALSE},
 	{"EscClearScreen", NULL, N_("ESC clear scree_n"), NULL, NULL, G_CALLBACK(esc_clear_screen_toggled_callback), FALSE},
 	{"Timestamp", NULL, N_("Timestamp"), NULL, NULL, G_CALLBACK(timestamp_toggled_callback), FALSE},
 
@@ -214,6 +217,19 @@ const GtkToggleActionEntry menu_toggle_entries[] =
 	{"ViewSendHexData", NULL, N_("_Send hexadecimal data"), NULL, NULL, G_CALLBACK(view_send_hex_toggled_callback), FALSE}
 };
 
+const GtkRadioActionEntry menu_newline_rx_radio_entries[] = {
+	{"NewlineRxRaw", NULL, N_("Raw (As received)"), NULL, NULL, 0},
+	{"NewlineRxCR", NULL, N_("CR (Normalize to CR)"), NULL, NULL, 1},
+	{"NewlineRxLF", NULL, N_("LF (Normalize to LF)"), NULL, NULL, 2},
+	{"NewlineRxCRLF", NULL, N_("CR+LF (Normalize)"), NULL, NULL, 3},
+	{"NewlineRxLFCR", NULL, N_("LF+CR (Normalize)"), NULL, NULL, 4}
+};
+const GtkRadioActionEntry menu_newline_tx_radio_entries[] = {
+	{"NewlineTxCR", NULL, N_("CR (0x0D)"), NULL, NULL, 0},
+	{"NewlineTxLF", NULL, N_("LF (0x0A)"), NULL, NULL, 1},
+	{"NewlineTxCRLF", NULL, N_("CR+LF (0x0D 0x0A)"), NULL, NULL, 2},
+	{"NewlineTxLFCR", NULL, N_("LF+CR (0x0A 0x0D)"), NULL, NULL, 3}
+};
 const GtkRadioActionEntry menu_view_radio_entries[] =
 {
 	{"ViewASCII", NULL, N_("_ASCII"), NULL, NULL, ASCII_VIEW},
@@ -259,7 +275,14 @@ static const char *ui_description =
     "      <menuitem action='ConfigTerminal'/>"
     "      <menuitem action='LocalEcho'/>"
     "      <menuitem action='Autoreconnect'/>"
-    "      <menuitem action='CRLFauto'/>"
+    "      <menu action='NewlineRXMenu'>"
+"        <menuitem action='NewlineRxRaw'/><menuitem action='NewlineRxCR'/>"
+"        <menuitem action='NewlineRxLF'/><menuitem action='NewlineRxCRLF'/><menuitem action='NewlineRxLFCR'/>"
+"      </menu>"
+"      <menu action='NewlineTXMenu'>"
+"        <menuitem action='NewlineTxCR'/><menuitem action='NewlineTxLF'/>"
+"        <menuitem action='NewlineTxCRLF'/><menuitem action='NewlineTxLFCR'/>"
+"      </menu>"
     "      <menuitem action='EscClearScreen'/>"
     "      <menuitem action='Timestamp'/>"
     "      <menuitem action='Macros'/>"
@@ -391,17 +414,22 @@ void echo_toggled_callback(GtkAction *action, gpointer data)
 	configure_echo(echo_on);
 }
 
-void Set_crlfauto(gboolean crlfauto)
+void Set_newline_rx(gint mode)
 {
-	GtkAction *action;
-
-	crlfauto_on = crlfauto;
-
-	action = gtk_action_group_get_action(action_group, "CRLFauto");
-	if(action)
-		gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(action), crlfauto_on);
+	const gchar *n[] = {"NewlineRxRaw","NewlineRxCR","NewlineRxLF","NewlineRxCRLF","NewlineRxLFCR"};
+	if(mode < 0 || mode > 4) mode = 3;
+	newline_rx_mode = mode;
+	GtkAction *a = gtk_action_group_get_action(action_group, n[mode]);
+	if(a) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(a), mode);
 }
-
+void Set_newline_tx(gint mode)
+{
+	const gchar *n[] = {"NewlineTxCR","NewlineTxLF","NewlineTxCRLF","NewlineTxLFCR"};
+	if(mode < 0 || mode > 3) mode = 2;
+	newline_tx_mode = mode;
+	GtkAction *a = gtk_action_group_get_action(action_group, n[mode]);
+	if(a) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(a), mode);
+}
 void Set_autoreconnect_enabled(gboolean autoreconnect_enabled)
 {
 	GtkAction *action;
@@ -419,11 +447,8 @@ void Autoreconnect_toggled_callback(GtkAction *action, gpointer data)
 	configure_autoreconnect_enable(autoreconnect_on);
 }
 
-void CR_LF_auto_toggled_callback(GtkAction *action, gpointer data)
-{
-	crlfauto_on = gtk_toggle_action_get_active (GTK_TOGGLE_ACTION(action));
-	configure_crlfauto(crlfauto_on);
-}
+void newline_rx_radio_callback(GtkAction *a, gpointer d) { newline_rx_mode = gtk_radio_action_get_current_value(GTK_RADIO_ACTION(a)); configure_newline_rx(newline_rx_mode); }
+void newline_tx_radio_callback(GtkAction *a, gpointer d) { newline_tx_mode = gtk_radio_action_get_current_value(GTK_RADIO_ACTION(a)); configure_newline_tx(newline_tx_mode); }
 
 void Set_esc_clear_screen(gboolean esc_clear_screen)
 {
@@ -550,6 +575,8 @@ void create_main_window(void)
 	gtk_action_group_add_toggle_actions(action_group, menu_toggle_entries,
 	                                    G_N_ELEMENTS (menu_toggle_entries),
 	                                    Fenetre);
+	gtk_action_group_add_radio_actions(action_group, menu_newline_rx_radio_entries, 5, 3, G_CALLBACK(newline_rx_radio_callback), Fenetre);
+	gtk_action_group_add_radio_actions(action_group, menu_newline_tx_radio_entries, 4, 2, G_CALLBACK(newline_tx_radio_callback), Fenetre);
 	gtk_action_group_add_radio_actions(action_group, menu_view_radio_entries,
 	                                   G_N_ELEMENTS (menu_view_radio_entries),
 	                                   -1, G_CALLBACK(view_radio_callback),
@@ -756,16 +783,23 @@ gint send_serial(gchar *string, gint len)
 	if(bytes_written > 0)
 	{
 		if(echo_on)
-			put_chars(string, bytes_written, crlfauto_on, esc_clear_screen_on);
+			put_chars(string, bytes_written, newline_rx_mode, esc_clear_screen_on);
 	}
 
 	return bytes_written;
 }
 
 
-static void Got_Input(VteTerminal *widget, gchar *text, guint length, gpointer ptr)
+static void Got_Input(VteTerminal *w, gchar *txt, guint len, gpointer p)
 {
-	send_serial(text, length);
+	if(len == 1 && txt[0] == '\r') {
+		if(newline_tx_mode == 0) send_serial("\r", 1);
+		else if(newline_tx_mode == 1) send_serial("\n", 1);
+		else if(newline_tx_mode == 2) send_serial("\r\n", 2);
+		else if(newline_tx_mode == 3) send_serial("\n\r", 2);
+		return;
+	}
+	send_serial(txt, len);
 }
 
 gboolean Envoie_car(GtkWidget *widget, GdkEventKey *event, gpointer pointer)

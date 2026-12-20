@@ -72,7 +72,7 @@ gboolean Lis_port(GIOChannel* src, GIOCondition cond, gpointer data)
 		bytes_read = read(serial_port_fd, c, BUFFER_RECEPTION);
 		if(bytes_read > 0)
 		{
-			put_chars(c, bytes_read, config.crlfauto, config.esc_clear_screen);
+			put_chars(c, bytes_read, config.newline_rx, config.esc_clear_screen);
 
 			if(config.car != -1 && waiting_for_char == TRUE)
 			{
@@ -287,10 +287,8 @@ void configure_echo(gboolean echo)
 	config.echo = echo;
 }
 
-void configure_crlfauto(gboolean crlfauto)
-{
-	config.crlfauto = crlfauto;
-}
+void configure_newline_rx(gint m) { config.newline_rx = m; }
+void configure_newline_tx(gint m) { config.newline_tx = m; }
 
 void configure_autoreconnect_enable(gboolean autoreconnect)
 {
