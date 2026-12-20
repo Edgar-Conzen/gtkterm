@@ -6,6 +6,11 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
+      - name: Inspect crlfauto and Return key handling
+        run: |
+          grep -rn -C 15 "crlfauto" src/
+          echo "=== RETURN KEY ==="
+          grep -rn -C 15 "GDK_KEY_Return" src/
       - name: Install build dependencies
         run: |
           sudo apt-get update
