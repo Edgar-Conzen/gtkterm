@@ -1,3 +1,24 @@
+# GTKTerm (Fork with Separate RX/TX Newline Modes & Ubuntu 26.04 Build)
+
+This fork of **wvdakker/gtkterm** replaces the single *CR LF auto* toggle with **TeraTerm-style separate RX and TX newline configuration menus** and provides prebuilt binaries for **Ubuntu 26.04 LTS** (including the upstream `termios` baudrate fix).
+
+## Features Added
+* **Configuration -> Newline RX:** `Raw`, `CR`, `LF`, `CR+LF` (normalizes lone `CR`/`LF` without doubling existing `CR+LF` pairs), and `LF+CR`.
+* **Configuration -> Newline TX:** `CR (0x0D)`, `LF (0x0A)`, `CR+LF (0x0D 0x0A)`, and `LF+CR (0x0A 0x0D)` for the `Enter` key.
+* Settings (`newline_rx` and `newline_tx`) are saved per profile in `~/.config/.gtktermrc`.
+
+## Download & Quick Start (Ubuntu 26.04 LTS)
+Prebuilt binaries are available on the **[Releases](./releases)** page:
+
+```bash
+mkdir -p ~/bin/gtkterm
+unzip ~/Downloads/gtkterm-ubuntu-26.04.zip -d ~/bin/gtkterm
+chmod +x ~/bin/gtkterm/bin/gtkterm
+~/bin/gtkterm/bin/gtkterm
+```
+
+---
+
 # GTKTerm: A GTK+ Serial Port Terminal
 
 [![CircleCI Badge](https://circleci.com/gh/Jeija/gtkterm.svg?style=shield)](https://circleci.com/gh/Jeija/gtkterm)
